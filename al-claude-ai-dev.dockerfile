@@ -30,6 +30,9 @@ RUN pacman --noconfirm -S \
     openssh \
     libxrandr libxcomposite libxcursor libxdamage libxfixes libxi gtk3 atkmm alsa-lib \
     pkgconf \
+    poppler \
+    ansible-core ansible-lint \
+    python \
     && rm -rf /var/cache/pacman/pkg
 
 RUN npm install -g "@executeautomation/playwright-mcp-server"
