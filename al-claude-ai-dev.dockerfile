@@ -33,6 +33,7 @@ RUN pacman --noconfirm -S \
     poppler \
     ansible-core ansible-lint \
     python \
+    docker docker-compose docker-buildx \
     && rm -rf /var/cache/pacman/pkg
 
 RUN npm install -g "@executeautomation/playwright-mcp-server"
