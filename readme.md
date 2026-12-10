@@ -55,6 +55,7 @@ aid [options] [-- agent args...]
   -n, --no-project    ignore the project config (.aid/config), mount only DIR
   -i, --image IMG     image (default: $AID_IMAGE or aid:latest)
       --trust-list    show approved project configs and whether they changed
+      --untrust [P]   remove the approval of a project config (default: current dir)
   -h, --help
 ```
 
@@ -125,7 +126,9 @@ ignores it for one run.
 
 `aid --trust-list` shows every approval with its current state: `approved` (unchanged),
 `changed` (you'll be asked again on next use) or `missing` (file gone). To withdraw an
-approval, delete its line from the trust file.
+approval, run `aid --untrust` in the project (or a subdir), or `aid --untrust PATH`
+with the project dir or config file; a path that no longer exists works too, to clean
+up `missing` entries.
 
 When an approved project config is in use, the **whole project** (the dir containing
 `.aid/`) is mounted rw, and the agent starts in the dir you ran `aid` in. With `-n`

@@ -14,6 +14,8 @@ Usage: aid [options] [-- agent args...]
   -n, --no-project    ignore the project config (.aid/config), mount only DIR
   -i, --image IMG     image (default: \$AID_IMAGE or aid:latest)
       --trust-list    show approved project configs and whether they changed
+      --untrust [P]   remove the approval of a project config (P: project dir,
+                      config file or vanished path; default: current dir)
   -h, --help
 Config files (optional), applied in this order, then the command line:
   global:  \${AID_CONFIG:-~/.config/aid/config}
@@ -40,6 +42,7 @@ while [ $# -gt 0 ]; do
     -n|--no-project) project=; shift;;
     -i|--image) c_image=$2; shift 2;;
     --trust-list) aid_trust_list; exit;;
+    --untrust) case $2 in ''|-*) aid_untrust;; *) aid_untrust "$2";; esac; exit;;
     -h|--help) usage; exit 0;;
     --) shift; break;;
     *) break;;

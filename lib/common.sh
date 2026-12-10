@@ -82,6 +82,28 @@ aid_trust_list() {
   done < "$db"
 }
 
+# aid_untrust [PATH]: removes the approval of a project config. PATH may be a project
+# dir (resolved like aid does, also from a subdir), the config file itself, or a path
+# that no longer exists (to clean up "missing" entries); default: the current dir.
+aid_untrust() {
+  local db=${AID_TRUST_DB:-$HOME/.config/aid/trusted} p=${1:-.}
+  local -a cands
+  if [ -d "$p" ]; then
+    p=$(aid_find_project_config "$(cd "$p" && pwd -P)") \
+      || { echo "aid: no .aid/config in '${1:-.}' or its parents" >&2; return 1; }
+    cands=("$p")
+  else
+    [ -e "$p" ] && p=$(aid_abs "$p")
+    case $p in /*) ;; *) p=$PWD/$p;; esac
+    p=${p%/}; cands=("$p" "$p/.aid/config")
+  fi
+  local match='substr($0, 66) == a || (b != "" && substr($0, 66) == b)' removed
+  [ -f "$db" ] && removed=$(awk -v a="${cands[0]}" -v b="${cands[1]}" "$match { print substr(\$0, 66) }" "$db")
+  if [ -z "$removed" ]; then echo "aid: not approved: ${cands[0]}" >&2; return 1; fi
+  awk -v a="${cands[0]}" -v b="${cands[1]}" "!($match)" "$db" > "$db.tmp" && mv "$db.tmp" "$db" || return 1
+  while IFS= read -r p; do echo "aid: removed approval: $p"; done <<<"$removed"
+}
+
 # aid_load_project_config DIR: loads DIR's (or a parent's) .aid/config if trusted and
 # sets project_root to the dir containing .aid/ (the whole project gets mounted)
 aid_load_project_config() {
