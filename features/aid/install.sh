@@ -30,7 +30,12 @@ fi
 export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 
 npm config set --global registry "$NPMREGISTRY"
-npm install -g "@anthropic-ai/claude-code@$CLAUDEVERSION"
+npm install -g --include=optional "@anthropic-ai/claude-code@$CLAUDEVERSION"
+# The package's postinstall puts the platform-native binary in place. Newer npm
+# versions may skip install scripts, so run it explicitly and fail the build
+# here rather than at the first "claude" call.
+node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
+claude --version
 
 if [ "$PLAYWRIGHT" = true ]; then
   # Browsers go to a shared path so the (runtime-created) host user can use them
