@@ -1,0 +1,23 @@
+{
+  "id": "aid",
+  "version": "0.1.0",
+  "name": "aid - AI dev toolset with Claude Code (Arch Linux)",
+  "description": "Installs the aid toolset (packages.txt), Claude Code, optionally the Playwright MCP server with Chromium, and optionally a user matching the host user.",
+  "options": {
+    "claudeVersion": { "type": "string", "default": "latest", "description": "npm version/tag of @anthropic-ai/claude-code" },
+    "npmRegistry": { "type": "string", "default": "https://registry.npmjs.org/", "description": "npm registry URL" },
+    "playwright": { "type": "boolean", "default": true, "description": "Install @executeautomation/playwright-mcp-server and Chromium" },
+    "reflector": { "type": "boolean", "default": true, "description": "Pick fast mirrors with reflector before installing" },
+    "hostUser": { "type": "string", "default": "", "description": "Create this user (empty: none); no sudo rights" },
+    "hostUid": { "type": "string", "default": "1000", "description": "uid of the user" },
+    "hostGid": { "type": "string", "default": "1000", "description": "gid of the user" },
+    "hostHome": { "type": "string", "default": "", "description": "home dir (default /home/<hostUser>)" },
+    "hostShell": { "type": "string", "default": "/bin/bash", "description": "login shell" }
+  },
+  "containerEnv": {
+    "LANG": "C.UTF-8",
+    "NODE_EXTRA_CA_CERTS": "/etc/ssl/certs/ca-certificates.crt",
+    "PLAYWRIGHT_BROWSERS_PATH": "/opt/ms-playwright",
+    "DISABLE_AUTOUPDATER": "1"
+  }
+}

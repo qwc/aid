@@ -1,0 +1,52 @@
+# Arch packages installed into the aid image / dev container (one per line, # comments)
+# base tooling
+bash
+zsh
+sudo
+util-linux
+less
+which
+tree
+curl
+wget
+unzip
+zip
+jq
+ripgrep
+fzf
+ctags
+openssh
+git
+tmux
+vim
+powerline
+powerline-fonts
+vim-powerline
+# build / languages
+gcc
+make
+pkgconf
+go
+nodejs
+npm
+python
+python-pip
+# docs / diagrams
+graphviz
+plantuml
+poppler
+# automation
+ansible-core
+ansible-lint
+# chromium runtime libs for playwright
+libxrandr
+libxcomposite
+libxcursor
+libxdamage
+libxfixes
+libxi
+libxkbcommon
+gtk3
+atkmm
+alsa-lib
+nss

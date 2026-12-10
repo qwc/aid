@@ -1,0 +1,67 @@
+#!/bin/bash
+# aid - run an AI agent (default: Claude Code) inside a container as the current user.
+usage() {
+  cat <<U
+Usage: aid [options] [-- agent args...]
+  -w, --workdir DIR   working dir, mounted rw (default: current dir); with an
+                      approved project config the whole project is mounted rw
+                      and the agent starts in DIR
+  -r, --ro PATH       additional read-only mount (repeatable)
+  -m, --rw PATH       additional read-write mount (repeatable)
+  -e, --env NAME      forward host variable NAME if set (repeatable)
+  -s, --shell         start a shell instead of the agent
+  -y, --yolo          claude --dangerously-skip-permissions (the container is the sandbox)
+  -n, --no-project    ignore the project config (.aid/config), mount only DIR
+  -i, --image IMG     image (default: \$AID_IMAGE or aid:latest)
+  -h, --help
+Config files (optional), applied in this order, then the command line:
+  global:  \${AID_CONFIG:-~/.config/aid/config}
+  project: .aid/config in the work dir or a parent (asks once before trusting it;
+           relative paths are relative to the project dir)
+  lines: "ro PATH", "rw PATH", "env NAME", "image NAME", "cmd COMMAND [ARGS]";
+  '#' starts a comment; ~ is expanded. Missing paths are skipped with a warning.
+  Later sources add to / override earlier ones.
+U
+}
+image=${AID_IMAGE:-aid:latest}
+workdir=$PWD; ro=(); rw=(); envs=(); cmd=(claude); project_root=
+c_ro=(); c_rw=(); c_envs=(); c_image=; yolo=; shell=; project=1
+
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/common.sh"
+while [ $# -gt 0 ]; do
+  case $1 in
+    -w|--workdir) workdir=$2; shift 2;;
+    -r|--ro) c_ro+=("$2"); shift 2;;
+    -m|--rw) c_rw+=("$2"); shift 2;;
+    -e|--env) c_envs+=("$2"); shift 2;;
+    -s|--shell) yolo=; shell=1; shift;;
+    -y|--yolo) [ -z "$shell" ] && yolo=1; shift;;
+    -n|--no-project) project=; shift;;
+    -i|--image) c_image=$2; shift 2;;
+    -h|--help) usage; exit 0;;
+    --) shift; break;;
+    *) break;;
+  esac
+done
+workdir=$(cd "$workdir" && pwd -P) || exit 1
+
+# global config < project config < command line
+aid_load_config
+[ -n "$project" ] && aid_load_project_config "$workdir"
+ro+=("${c_ro[@]}"); rw+=("${c_rw[@]}"); envs+=("${c_envs[@]}")
+[ -n "$c_image" ] && image=$c_image
+[ -n "$shell" ] && cmd=("${SHELL:-/bin/bash}")
+[ -n "$yolo" ] && cmd+=(--dangerously-skip-permissions)
+cmd+=("$@")
+
+tty=(-i); [ -t 0 ] && [ -t 1 ] && tty=(-it)
+args=(--rm "${tty[@]}" --hostname aid
+  -e HOST_USER="$(id -un)" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)"
+  -e HOST_HOME="$HOME" -e HOST_SHELL="${SHELL:-/bin/bash}"
+  -e TERM="${TERM:-xterm-256color}" -e COLORTERM
+  -w "$workdir")
+
+while read -r v; do args+=(-e "$v"); done < <(aid_env_list)
+while IFS=$'\t' read -r mode path; do args+=(-v "$path:$path:$mode"); done < <(aid_mount_list "${project_root:-$workdir}")
+
+exec docker run "${args[@]}" "$image" "${cmd[@]}"

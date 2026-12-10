@@ -1,0 +1,102 @@
+#!/bin/bash
+# Generate a per-user .devcontainer/ for a project: same environment as aid
+# (host user/home, ro rc files, rw Claude dirs, rw workspace) as a dev container.
+root=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+. "$root/lib/common.sh"
+
+usage() {
+  cat <<U
+Usage: aid-devcontainer [options]
+  -w, --workdir DIR   project/workspace dir, mounted rw (default: current dir, or
+                      the project root when an approved .aid/config is found)
+  -r, --ro PATH       additional read-only mount (repeatable)
+  -m, --rw PATH       additional read-write mount (repeatable)
+  -e, --env NAME      forward host variable NAME if set (repeatable)
+  -n, --no-project    ignore the project config (.aid/config), use only DIR
+  -b, --base IMG      base image (default: \$AID_BASE or archlinux:latest)
+  -h, --help
+Writes DIR/.devcontainer/{devcontainer.json,aid/,.gitignore}; the folder is
+git-ignored because it contains host-specific paths. The global and project
+config files (~/.config/aid/config, .aid/config) are honoured like in aid.
+U
+}
+
+base=${AID_BASE:-archlinux:latest}
+workdir=$PWD; ro=(); rw=(); envs=(); c_ro=(); c_rw=(); c_envs=(); project=1; project_root=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -w|--workdir) workdir=$2; shift 2;;
+    -r|--ro) c_ro+=("$2"); shift 2;;
+    -m|--rw) c_rw+=("$2"); shift 2;;
+    -e|--env) c_envs+=("$2"); shift 2;;
+    -n|--no-project) project=; shift;;
+    -b|--base) base=$2; shift 2;;
+    -h|--help) usage; exit 0;;
+    *) echo "unknown argument: $1" >&2; usage >&2; exit 1;;
+  esac
+done
+workdir=$(cd "$workdir" && pwd -P) || exit 1
+
+# global config < project config < command line
+aid_load_config
+[ -n "$project" ] && aid_load_project_config "$workdir"
+ro+=("${c_ro[@]}"); rw+=("${c_rw[@]}"); envs+=("${c_envs[@]}")
+# The dev container workspace is the whole project when it has an approved .aid/config
+[ -n "$project_root" ] && workdir=$project_root
+
+j() { local s=${1//\\/\\\\}; printf '%s' "${s//\"/\\\"}"; }
+
+dc=$workdir/.devcontainer
+mkdir -p "$dc" || exit 1
+rm -rf "$dc/aid"
+cp -r "$root/features/aid" "$dc/aid"
+# Corporate CAs for the install step (same as build.sh)
+if [ -n "$CA_DIR" ]; then
+  mkdir -p "$dc/aid/certs"
+  cp "$CA_DIR"/*.crt "$dc/aid/certs/" 2>/dev/null
+fi
+printf '*\n' > "$dc/.gitignore"
+
+mounts=(); mkdirs=()
+while IFS=$'\t' read -r mode path; do
+  [ "$path" = "$workdir" ] && continue
+  m="type=bind,source=$path,target=$path"; [ "$mode" = ro ] && m+=",readonly"
+  mounts+=("$m")
+  [ "$mode" = rw ] && [ -d "$path" ] && mkdirs+=("'$path'")
+done < <(aid_mount_list "$workdir")
+
+# remoteEnv: tokens/proxy from the host environment at container start
+env_lines=()
+while read -r v; do env_lines+=("\"$v\": \"\${localEnv:$v}\""); done < <(aid_env_list)
+
+join() { local sep=$1 out= x; shift; for x in "$@"; do out+="${out:+$sep}$x"; done; printf '%s' "$out"; }
+json_mounts=(); for m in "${mounts[@]}"; do json_mounts+=("    \"$(j "$m")\""); done
+
+cat > "$dc/devcontainer.json" <<EOF
+{
+  "name": "aid",
+  "image": "$(j "$base")",
+  "features": {
+    "./aid": {
+      "hostUser": "$(id -un)",
+      "hostUid": "$(id -u)",
+      "hostGid": "$(id -g)",
+      "hostHome": "$(j "$HOME")",
+      "hostShell": "$(j "${SHELL:-/bin/bash}")"
+    }
+  },
+  "remoteUser": "$(id -un)",
+  "updateRemoteUserUID": false,
+  "workspaceMount": "type=bind,source=\${localWorkspaceFolder},target=\${localWorkspaceFolder}",
+  "workspaceFolder": "\${localWorkspaceFolder}",
+  "initializeCommand": "mkdir -p $(j "$(join ' ' "${mkdirs[@]}")")",
+  "mounts": [
+$(join $',\n' "${json_mounts[@]}")
+  ],
+  "remoteEnv": {
+    $(join $',\n    ' "${env_lines[@]}")
+  }
+}
+EOF
+echo "Wrote $dc/devcontainer.json"
+echo "Open the folder in VS Code (Reopen in Container) or run: devcontainer up --workspace-folder '$workdir'"
