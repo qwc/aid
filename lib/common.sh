@@ -69,6 +69,19 @@ aid_project_trusted() {
   return 1
 }
 
+# aid_trust_list: prints each approved project config with its current state:
+# approved (content unchanged), changed (asked again on next use), missing
+aid_trust_list() {
+  local db=${AID_TRUST_DB:-$HOME/.config/aid/trusted} sum f cur state
+  if [ ! -s "$db" ]; then echo "no approved project configs ($db)"; return 0; fi
+  while IFS= read -r line; do
+    sum=${line%% *}; f=${line#* }
+    if [ ! -f "$f" ]; then state=missing
+    else cur=$(sha256sum < "$f"); [ "${cur%% *}" = "$sum" ] && state=approved || state=changed; fi
+    printf '%-9s %s  %s\n' "$state" "${sum:0:12}" "$f"
+  done < "$db"
+}
+
 # aid_load_project_config DIR: loads DIR's (or a parent's) .aid/config if trusted and
 # sets project_root to the dir containing .aid/ (the whole project gets mounted)
 aid_load_project_config() {

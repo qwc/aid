@@ -13,6 +13,7 @@ Usage: aid [options] [-- agent args...]
   -y, --yolo          claude --dangerously-skip-permissions (the container is the sandbox)
   -n, --no-project    ignore the project config (.aid/config), mount only DIR
   -i, --image IMG     image (default: \$AID_IMAGE or aid:latest)
+      --trust-list    show approved project configs and whether they changed
   -h, --help
 Config files (optional), applied in this order, then the command line:
   global:  \${AID_CONFIG:-~/.config/aid/config}
@@ -38,6 +39,7 @@ while [ $# -gt 0 ]; do
     -y|--yolo) [ -z "$shell" ] && yolo=1; shift;;
     -n|--no-project) project=; shift;;
     -i|--image) c_image=$2; shift 2;;
+    --trust-list) aid_trust_list; exit;;
     -h|--help) usage; exit 0;;
     --) shift; break;;
     *) break;;

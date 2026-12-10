@@ -54,6 +54,7 @@ aid [options] [-- agent args...]
   -y, --yolo          claude --dangerously-skip-permissions
   -n, --no-project    ignore the project config (.aid/config), mount only DIR
   -i, --image IMG     image (default: $AID_IMAGE or aid:latest)
+      --trust-list    show approved project configs and whether they changed
   -h, --help
 ```
 
@@ -121,6 +122,10 @@ exact content: on first use, and after every change, `aid` shows the file and as
 approval (sha256 + path) is stored in `~/.config/aid/trusted` (`AID_TRUST_DB`). Without a
 terminal, an unapproved project config is skipped with a warning. `-n`/`--no-project`
 ignores it for one run.
+
+`aid --trust-list` shows every approval with its current state: `approved` (unchanged),
+`changed` (you'll be asked again on next use) or `missing` (file gone). To withdraw an
+approval, delete its line from the trust file.
 
 When an approved project config is in use, the **whole project** (the dir containing
 `.aid/`) is mounted rw, and the agent starts in the dir you ran `aid` in. With `-n`
